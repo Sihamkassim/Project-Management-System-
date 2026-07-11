@@ -4,10 +4,10 @@ async function seed() {
   console.log('Starting seeder...');
   
   try {
-    const userResult = await query(`SELECT id FROM users WHERE email = $1`, ['sihamkassim735@gmail.com']);
+    const userResult = await query(`SELECT id FROM users WHERE email = $1`, ['sihamkassim8@gmail.com']);
     
     if (userResult.rows.length === 0) {
-      console.log('User not found. Please register sihamkassim735@gmail.com first.');
+      console.log('User not found. Please register sihamkassim8@gmail.com first.');
       process.exit(1);
     }
     

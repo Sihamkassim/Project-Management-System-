@@ -20,9 +20,15 @@ export const Login: React.FC = () => {
   const navigate = useNavigate();
   const { login } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
+  const demoEmail = 'sihamkassim8@gmail.com';
+  const demoPassword = '12345678';
   
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: demoEmail,
+      password: demoPassword
+    }
   });
 
   const onSubmit = async (data: LoginForm) => {
@@ -47,6 +53,11 @@ export const Login: React.FC = () => {
         <CardDescription className="text-center">
           Enter your email and password to access your account
         </CardDescription>
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <p className="font-semibold">Demo credentials</p>
+          <p className="mt-1 break-all">Email: {demoEmail}</p>
+          <p className="break-all">Password: {demoPassword}</p>
+        </div>
       </CardHeader>
       <form onSubmit={handleSubmit(onSubmit)}>
         <CardContent className="space-y-4">

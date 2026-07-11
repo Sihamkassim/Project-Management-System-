@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
   :root {
     --background: #ffffff;
     --foreground: #0f172a;
@@ -23,6 +29,7 @@
 @layer base {
   body {
     @apply bg-[var(--background)] text-[var(--foreground)] antialiased font-sans;
+    overflow-x: hidden;
   }
 
   /* Custom sleek scrollbar */
