@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -12,7 +12,8 @@ import api from '../../services/api';
 const taskSchema = z.object({
   title: z.string().min(3, 'Task title must be at least 3 characters'),
   description: z.string().optional(),
-  priority: z.enum(['low', 'medium', 'high']).default('medium'),
+  priority: z.enum(['low', 'medium', 'high']).optional(),
+  assignee_id: z.string().optional(),
 });
 
 type TaskForm = z.infer<typeof taskSchema>;
@@ -21,17 +22,32 @@ interface CreateTaskModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   projectId: string;
+  projectOwnerId?: string;
 }
 
-export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ open, onOpenChange, projectId }) => {
+import { useAuthStore } from '../../../src/store/authStore';
+
+export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ open, onOpenChange, projectId, projectOwnerId }) => {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  
+  const { user } = useAuthStore();
+  const isOwner = user && projectOwnerId && user.id === projectOwnerId;
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<TaskForm>({
     resolver: zodResolver(taskSchema),
     defaultValues: {
       priority: 'medium',
     }
+  });
+
+  const { data: members = [] } = useQuery({
+    queryKey: ['project_members', projectId],
+    queryFn: async () => {
+      const response = await api.get(`/projects/${projectId}/members`);
+      return response.data.data;
+    },
+    enabled: open,
   });
 
   const createMutation = useMutation({
@@ -49,7 +65,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ open, onOpenCh
     },
   });
 
-  const onSubmit = (data: TaskForm) => {
+  const onSubmit = (data: any) => {
     setError(null);
     createMutation.mutate(data);
   };
@@ -105,6 +121,22 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({ open, onOpenCh
                 <option value="high">High</option>
               </select>
             </div>
+            {isOwner && (
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Assignee
+                </label>
+                <select
+                  className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50"
+                  {...register('assignee_id')}
+                >
+                  <option value="">Unassigned</option>
+                  {members.filter((m: any) => m.status === 'accepted' || m.role === 'owner').map((m: any) => (
+                    <option key={m.id} value={m.id}>{m.full_name || m.username}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 pt-4">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel

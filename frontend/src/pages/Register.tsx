@@ -11,6 +11,7 @@ import api from '../services/api';
 
 const registerSchema = z.object({
   username: z.string().min(3, 'Username must be at least 3 characters'),
+  full_name: z.string().min(1, 'Full name is required'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   confirmPassword: z.string()
@@ -61,6 +62,15 @@ export const Register: React.FC = () => {
             </div>
           )}
           
+          <div className="space-y-2">
+            <Input 
+              label="Full Name" 
+              type="text" 
+              placeholder="John Doe"
+              {...register('full_name')}
+              error={errors.full_name?.message}
+            />
+          </div>
           <div className="space-y-2">
             <Input 
               label="Username" 

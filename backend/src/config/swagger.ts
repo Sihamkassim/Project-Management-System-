@@ -1,4 +1,5 @@
 import swaggerJsdoc from 'swagger-jsdoc';
+import 'dotenv/config';
 
 const options: swaggerJsdoc.Options = {
   definition: {
@@ -10,8 +11,8 @@ const options: swaggerJsdoc.Options = {
     },
     servers: [
       {
-        url: 'http://localhost:5000/api/v1',
-        description: 'Development server',
+        url: process.env.API_BASE_URL || 'http://localhost:5000/api/v1',
+        description: process.env.API_BASE_URL ? 'Production server' : 'Development server',
       },
     ],
     components: {

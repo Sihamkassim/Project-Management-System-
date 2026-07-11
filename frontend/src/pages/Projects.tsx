@@ -7,11 +7,15 @@ import { Search, Plus, FolderKanban, MoreVertical } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { CreateProjectModal } from '../components/projects/CreateProjectModal';
+import { EditProjectModal } from '../components/projects/EditProjectModal';
+import { useAuthStore } from '../store/authStore';
 
 export const Projects: React.FC = () => {
+  const { user } = useAuthStore();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<any | null>(null);
 
   const { data: projects = [], isLoading } = useQuery({
     queryKey: ['projects'],
@@ -41,6 +45,11 @@ export const Projects: React.FC = () => {
       </div>
       
       <CreateProjectModal open={isModalOpen} onOpenChange={setIsModalOpen} />
+      <EditProjectModal 
+        open={!!editingProject} 
+        onOpenChange={(open) => !open && setEditingProject(null)} 
+        project={editingProject} 
+      />
 
       <div className="flex items-center space-x-4">
         <div className="relative flex-1 max-w-md">
@@ -67,7 +76,7 @@ export const Projects: React.FC = () => {
           {filteredProjects.map((project: any) => (
             <Card 
               key={project.id} 
-              className="cursor-pointer hover:border-emerald-500 transition-colors group"
+              className="cursor-pointer hover:border-emerald-500 transition-colors group relative"
               onClick={() => navigate(`/projects/${project.id}`)}
             >
               <CardHeader className="pb-3">
@@ -75,11 +84,24 @@ export const Projects: React.FC = () => {
                   <div className="h-12 w-12 rounded-lg bg-emerald-50 flex items-center justify-center dark:bg-emerald-900/20">
                     <FolderKanban className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
                   </div>
-                  <button className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingProject(project);
+                    }}
+                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity p-1 z-10 relative"
+                  >
                     <MoreVertical className="h-5 w-5" />
                   </button>
                 </div>
-                <CardTitle className="mt-4">{project.name}</CardTitle>
+                <CardTitle className="mt-4 flex items-center gap-2">
+                  {project.name}
+                  {project.user_id !== user?.id && (
+                    <span className="px-2 py-0.5 text-[10px] uppercase font-bold tracking-wider rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400">
+                      Shared
+                    </span>
+                  )}
+                </CardTitle>
                 <CardDescription className="line-clamp-2">
                   {project.description || 'No description provided.'}
                 </CardDescription>

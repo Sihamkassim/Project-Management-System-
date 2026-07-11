@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { X, Trash2 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -12,7 +12,8 @@ import api from '../../services/api';
 const taskSchema = z.object({
   title: z.string().min(3, 'Task title must be at least 3 characters'),
   description: z.string().optional(),
-  priority: z.enum(['low', 'medium', 'high']).default('medium'),
+  priority: z.enum(['low', 'medium', 'high']).optional(),
+  assignee_id: z.string().optional(),
 });
 
 type TaskForm = z.infer<typeof taskSchema>;
@@ -22,11 +23,18 @@ interface EditTaskModalProps {
   onOpenChange: (open: boolean) => void;
   task: any | null;
   projectId: string;
+  projectOwnerId?: string;
 }
 
-export const EditTaskModal: React.FC<EditTaskModalProps> = ({ open, onOpenChange, task, projectId }) => {
+import { useAuthStore } from '../../../src/store/authStore';
+
+export const EditTaskModal: React.FC<EditTaskModalProps> = ({ open, onOpenChange, task, projectId, projectOwnerId }) => {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+
+  const { user } = useAuthStore();
+  const isOwner = user && projectOwnerId && user.id === projectOwnerId;
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<TaskForm>({
     resolver: zodResolver(taskSchema),
@@ -34,13 +42,24 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({ open, onOpenChange
 
   useEffect(() => {
     if (task && open) {
+      setConfirmDelete(false);
       reset({
         title: task.title,
         description: task.description || '',
         priority: task.priority || 'medium',
+        assignee_id: task.assignee_id || '',
       });
     }
   }, [task, open, reset]);
+
+  const { data: members = [] } = useQuery({
+    queryKey: ['project_members', projectId],
+    queryFn: async () => {
+      const response = await api.get(`/projects/${projectId}/members`);
+      return response.data.data;
+    },
+    enabled: open,
+  });
 
   const updateMutation = useMutation({
     mutationFn: async (data: TaskForm) => {
@@ -70,7 +89,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({ open, onOpenChange
     },
   });
 
-  const onSubmit = (data: TaskForm) => {
+  const onSubmit = (data: any) => {
     setError(null);
     updateMutation.mutate(data);
   };
@@ -123,20 +142,39 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({ open, onOpenChange
                 <option value="high">High</option>
               </select>
             </div>
+            {isOwner && (
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Assignee
+                </label>
+                <select
+                  className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50"
+                  {...register('assignee_id')}
+                >
+                  <option value="">Unassigned</option>
+                  {members.filter((m: any) => m.status === 'accepted' || m.role === 'owner').map((m: any) => (
+                    <option key={m.id} value={m.id}>{m.full_name || m.username}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="flex flex-col-reverse sm:flex-row sm:justify-between pt-4">
               <Button 
                 type="button" 
                 variant="outline" 
                 className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 border-red-200 dark:border-red-900/50 mt-2 sm:mt-0"
                 onClick={() => {
-                  if (confirm('Are you sure you want to delete this task?')) {
+                  if (confirmDelete) {
                     deleteMutation.mutate();
+                  } else {
+                    setConfirmDelete(true);
+                    setTimeout(() => setConfirmDelete(false), 3000);
                   }
                 }}
                 isLoading={deleteMutation.isPending}
               >
                 <Trash2 className="h-4 w-4 mr-2" />
-                Delete
+                {confirmDelete ? 'Confirm Delete' : 'Delete'}
               </Button>
               <div className="flex space-x-2">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
