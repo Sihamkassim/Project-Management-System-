@@ -5,7 +5,8 @@ import { DndContext, DragOverlay, closestCorners, KeyboardSensor, PointerSensor,
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Plus, ListTodo, Columns, Settings, Search, ArrowLeft } from 'lucide-react';
+import { Plus, ListTodo, Columns, Settings, Search, ArrowLeft, BarChart2 } from 'lucide-react';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import api from '../services/api';
 import { cn } from '../utils/cn';
 import { CreateTaskModal } from '../components/tasks/CreateTaskModal';
@@ -98,6 +99,28 @@ const DroppableColumn = ({ column, tasks, onTaskClick }: { column: string, tasks
   );
 };
 
+const CustomTooltip = ({ active, payload, label }: any) => {
+  if (active && payload && payload.length) {
+    const data = payload[0].payload;
+    return (
+      <div className="bg-white dark:bg-slate-800 p-3 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700 z-50">
+        <p className="font-semibold text-slate-900 dark:text-white mb-2">{label || data.name}</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400 mb-2 font-medium">
+          Count: <span className="text-slate-900 dark:text-white">{data.value || data.count}</span>
+        </p>
+        {data.tasks && data.tasks.length > 0 && (
+          <ul className="text-xs text-slate-500 dark:text-slate-400 max-h-32 overflow-y-auto pl-4 list-disc space-y-1 pr-2 custom-scrollbar">
+            {data.tasks.map((t: string, i: number) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+  return null;
+};
+
 export const ProjectDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -109,7 +132,7 @@ export const ProjectDetail: React.FC = () => {
   const [editingTask, setEditingTask] = useState<any | null>(null);
   const [isProjectModalOpen, setIsProjectModalOpen] = useState(false);
   const [isAddColumnModalOpen, setIsAddColumnModalOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
+  const [viewMode, setViewMode] = useState<'kanban' | 'list' | 'charts'>('kanban');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [columns, setColumns] = useState(['To Do', 'In Progress', 'Completed']);
@@ -186,6 +209,41 @@ export const ProjectDetail: React.FC = () => {
     (t.description && t.description.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
+  // Data aggregations for charts
+  const statusData = columns.map(col => {
+    const colTasks = filteredTasks.filter((t: any) => 
+      t.status === col || 
+      (col === 'To Do' && t.status === 'todo') || 
+      (col === 'In Progress' && t.status === 'in-progress') || 
+      (col === 'Completed' && t.status === 'completed')
+    );
+    return {
+      name: col,
+      value: colTasks.length,
+      tasks: colTasks.map((t: any) => t.title)
+    };
+  });
+
+  const priorityData = [
+    { 
+      name: 'High', 
+      count: filteredTasks.filter((t: any) => t.priority === 'high').length,
+      tasks: filteredTasks.filter((t: any) => t.priority === 'high').map((t: any) => t.title)
+    },
+    { 
+      name: 'Medium', 
+      count: filteredTasks.filter((t: any) => t.priority === 'medium').length,
+      tasks: filteredTasks.filter((t: any) => t.priority === 'medium').map((t: any) => t.title)
+    },
+    { 
+      name: 'Low', 
+      count: filteredTasks.filter((t: any) => t.priority === 'low').length,
+      tasks: filteredTasks.filter((t: any) => t.priority === 'low').map((t: any) => t.title)
+    },
+  ];
+
+  const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6'];
+
   return (
     <div className="h-full flex flex-col space-y-6">
       <div className="flex items-center space-x-2 text-sm text-slate-500 dark:text-slate-400 -mb-2">
@@ -225,14 +283,44 @@ export const ProjectDetail: React.FC = () => {
             />
           </div>
           <div className="flex space-x-2">
-            <Button 
-              variant="outline" 
-              className="flex items-center space-x-2"
-              onClick={() => setViewMode(viewMode === 'kanban' ? 'list' : 'kanban')}
-            >
-              {viewMode === 'kanban' ? <ListTodo className="h-4 w-4" /> : <Columns className="h-4 w-4" />}
-              <span className="hidden sm:inline">{viewMode === 'kanban' ? 'List View' : 'Board View'}</span>
-            </Button>
+            <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+              <button
+                onClick={() => setViewMode('kanban')}
+                className={cn(
+                  "px-3 py-1.5 rounded-md text-sm font-medium flex items-center transition-colors",
+                  viewMode === 'kanban' 
+                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm" 
+                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                )}
+              >
+                <Columns className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Board</span>
+              </button>
+              <button
+                onClick={() => setViewMode('list')}
+                className={cn(
+                  "px-3 py-1.5 rounded-md text-sm font-medium flex items-center transition-colors",
+                  viewMode === 'list' 
+                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm" 
+                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                )}
+              >
+                <ListTodo className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">List</span>
+              </button>
+              <button
+                onClick={() => setViewMode('charts')}
+                className={cn(
+                  "px-3 py-1.5 rounded-md text-sm font-medium flex items-center transition-colors",
+                  viewMode === 'charts' 
+                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm" 
+                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                )}
+              >
+                <BarChart2 className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Charts</span>
+              </button>
+            </div>
             <Button className="flex items-center space-x-2" onClick={() => setIsCreateModalOpen(true)}>
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">New Task</span>
@@ -302,7 +390,7 @@ export const ProjectDetail: React.FC = () => {
             </div>
           </button>
         </div>
-      ) : (
+      ) : viewMode === 'list' ? (
         <div className="bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="bg-slate-50 dark:bg-slate-800/50">
@@ -355,6 +443,62 @@ export const ProjectDetail: React.FC = () => {
               )}
             </tbody>
           </table>
+        </div>
+      ) : (
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-6 pb-6">
+          <div className="bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-slate-200 dark:border-slate-800 p-6 flex flex-col">
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Tasks by Status</h3>
+            <div className="flex-1 min-h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={statusData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={80}
+                    outerRadius={110}
+                    paddingAngle={2}
+                    dataKey="value"
+                  >
+                    {statusData.map((_, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<CustomTooltip />} />
+                  <Legend verticalAlign="bottom" height={36} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+          
+          <div className="bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-slate-200 dark:border-slate-800 p-6 flex flex-col">
+            <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Tasks by Priority</h3>
+            <div className="flex-1 min-h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={priorityData} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} />
+                  <Tooltip 
+                    cursor={{ fill: 'transparent' }}
+                    content={<CustomTooltip />}
+                  />
+                  <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                    {priorityData.map((entry, index) => (
+                      <Cell 
+                        key={`cell-${index}`} 
+                        fill={
+                          entry.name === 'High' ? '#ef4444' : 
+                          entry.name === 'Medium' ? '#f59e0b' : 
+                          '#10b981'
+                        } 
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
         </div>
       )}
 
